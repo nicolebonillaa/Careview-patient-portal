@@ -1,0 +1,56 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  patient
+  clinician
+  admin
+}
+
+model User {
+  id            String     @id @default(uuid())
+  fhirPatientId String?    @unique @map("fhir_patient_id")
+  displayName   String?    @map("display_name")
+  role          Role       @default(patient)
+  createdAt     DateTime   @default(now()) @map("created_at")
+  lastLoginAt   DateTime?  @map("last_login_at")
+  sessions      Session[]
+  auditLogs     AuditLog[]
+
+  @@map("users")
+}
+
+model Session {
+  id              String   @id @default(uuid())
+  userId          String   @map("user_id")
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  encryptedTokens String   @map("encrypted_tokens")
+  expiresAt       DateTime @map("expires_at")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model AuditLog {
+  id           String   @id @default(uuid())
+  userId       String?  @map("user_id")
+  user         User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action       String
+  resourceType String?  @map("resource_type")
+  patientRef   String?  @map("patient_ref")
+  status       String
+  ip           String?
+  userAgent    String?  @map("user_agent")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@index([createdAt])
+  @@map("audit_log")
+}

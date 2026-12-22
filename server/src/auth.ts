@@ -1,13 +1,16 @@
 import type { FastifyInstance } from "fastify";
 import { config } from "./config.js";
 import { getSmartConfig, makePkce, makeState } from "./epic.js";
+import { prisma } from "./db.js";
+import { encrypt, decrypt } from "./crypto.js";
 
 declare module "fastify" {
   interface Session {
     oauthState?: string | undefined;
     codeVerifier?: string | undefined;
-    accessToken?: string | undefined;
+    dbSessionId?: string | undefined;
     patientId?: string | undefined;
+    userId?: string | undefined;
   }
 }
 
@@ -94,10 +97,43 @@ export async function authRoutes(app: FastifyInstance) {
 
     const tokens = (await tokenRes.json()) as {
       access_token: string;
+      refresh_token?: string;
+      expires_in?: number;
       patient?: string;
     };
 
-    request.session.accessToken = tokens.access_token;
+    if (!tokens.patient) {
+      return reply
+        .code(502)
+        .send({ error: "Epic did not return a patient ID." });
+    }
+
+    // Create the user on first login, update last_login_at after that
+    const user = await prisma.user.upsert({
+      where: { fhirPatientId: tokens.patient },
+      update: { lastLoginAt: new Date() },
+      create: {
+        fhirPatientId: tokens.patient,
+        role: "patient",
+        lastLoginAt: new Date(),
+      },
+    });
+
+    const dbSession = await prisma.session.create({
+      data: {
+        userId: user.id,
+        encryptedTokens: encrypt(
+          JSON.stringify({
+            accessToken: tokens.access_token,
+            refreshToken: tokens.refresh_token,
+          }),
+        ),
+        expiresAt: new Date(Date.now() + (tokens.expires_in ?? 3600) * 1000),
+      },
+    });
+
+    request.session.userId = user.id;
+    request.session.dbSessionId = dbSession.id;
     request.session.patientId = tokens.patient;
     request.session.oauthState = undefined;
     request.session.codeVerifier = undefined;
@@ -106,11 +142,21 @@ export async function authRoutes(app: FastifyInstance) {
   });
 
   // Step 3: prove it works by reading the patient's name
-  app.get("/auth/me", async (request, reply) => {
-    const { accessToken, patientId } = request.session;
-    if (!accessToken || !patientId) {
+    app.get("/auth/me", async (request, reply) => {
+    const { dbSessionId, patientId } = request.session;
+    if (!dbSessionId || !patientId) {
       return reply.code(401).send({ error: "Not logged in" });
     }
+
+    const row = await prisma.session.findUnique({
+      where: { id: dbSessionId },
+    });
+    if (!row || row.expiresAt < new Date()) {
+      return reply.code(401).send({ error: "Session expired" });
+    }
+    const { accessToken } = JSON.parse(decrypt(row.encryptedTokens)) as {
+      accessToken: string;
+    };
 
     const res = await fetch(`${config.EPIC_FHIR_BASE}/Patient/${patientId}`, {
       headers: {
