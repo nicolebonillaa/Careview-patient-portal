@@ -1,14 +1,30 @@
 import Fastify from "fastify";
+import cookie from "@fastify/cookie";
+import session from "@fastify/session";
+import { config } from "./config.js";
+import { authRoutes } from "./auth.js";
+import { fa } from "zod/locales";
 
 const app = Fastify({ logger: true });
 
-app.get("/health", async () => {
-  return { status: "ok" };
+await app.register(cookie);
+await app.register(session, {
+  secret: config.SESSION_SECRET,
+  saveUninitialized: false,
+  cookie: {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: false, // set to true when deployed over HTTPS
+    maxAge: 15 * 60 * 1000,
+  },
 });
+await app.register(authRoutes);
 
-const port = Number(process.env.PORT ?? 3000);
+app.get("/health", async () => ({ status: "ok" }));
 
-app.listen({ port, host: "0.0.0.0" }).catch((err) => {
+try {
+  await app.listen({ port: config.PORT, host: "0.0.0.0" });
+} catch (err) {
   app.log.error(err);
   process.exit(1);
-});
+}
