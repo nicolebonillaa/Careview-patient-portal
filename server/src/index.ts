@@ -4,6 +4,7 @@ import session from "@fastify/session";
 import { config } from "./config.js";
 import { authRoutes } from "./auth.js";
 import { fa } from "zod/locales";
+import { apiRoutes } from "./api.js";
 
 const app = Fastify({ logger: true });
 
@@ -19,7 +20,7 @@ await app.register(session, {
   },
 });
 await app.register(authRoutes);
-
+await app.register(apiRoutes);
 app.get("/health", async () => ({ status: "ok" }));
 
 try {
