@@ -1,14 +1,24 @@
-import { useQuery } from "@tanstack/react-query";
-import { api } from "./api/client";
+import { Navigate, Route, Routes } from "react-router";
+import AppShell from "./components/AppShell";
+import RequireAuth from "./components/RequireAuth";
+import Login from "./pages/Login";
+import PageStub from "./pages/PageStub";
 
 export default function App() {
-  const { data, error, isLoading } = useQuery({
-    queryKey: ["me"],
-    queryFn: api.me,
-    retry: false,
-  });
-
-  if (isLoading) return <p>Loading...</p>;
-  if (error) return <a href="/auth/login">Log in with Epic</a>;
-  return <p>Signed in as {data?.name}</p>;
+  return (
+    <Routes>
+      <Route path="/login" element={<Login />} />
+      <Route element={<RequireAuth />}>
+        <Route element={<AppShell />}>
+          <Route index element={<Navigate to="/summary" replace />} />
+          <Route path="summary" element={<PageStub title="Summary" />} />
+          <Route path="medications" element={<PageStub title="Medications" />} />
+          <Route path="labs" element={<PageStub title="Labs" />} />
+          <Route path="allergies" element={<PageStub title="Allergies" />} />
+          <Route path="appointments" element={<PageStub title="Appointments" />} />
+        </Route>
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
 }
