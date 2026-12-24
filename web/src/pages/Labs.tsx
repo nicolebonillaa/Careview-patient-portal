@@ -4,6 +4,7 @@ import { formatDate } from "../lib/format";
 import { groupLabs, labStatus, trendPoints, type LabGroup } from "../lib/labs";
 import FlagBadge from "../components/FlagBadge";
 import LabTrendChart from "../components/LabTrendChart";
+import QueryState from "../components/QueryState";
 
 function show(value: number | string | null, unit: string | null) {
   if (value === null) return "—";
@@ -59,14 +60,14 @@ export default function Labs() {
   return (
     <>
       <h1 className="page__title">Labs</h1>
-      {q.isPending && <p className="muted">Loading…</p>}
-      {q.isError && <p className="error">Could not load lab results. Please refresh.</p>}
-      {q.data && groups.length === 0 && <p className="empty">No lab results on file</p>}
-      <div className="labs-list">
-        {groups.map((g) => (
-          <LabCard key={g.name} group={g} />
-        ))}
-      </div>
+      <QueryState q={q} rows={3}>
+        {groups.length === 0 && <p className="empty">No lab results on file</p>}
+        <div className="labs-list">
+          {groups.map((g) => (
+            <LabCard key={g.name} group={g} />
+          ))}
+        </div>
+      </QueryState>
     </>
   );
 }

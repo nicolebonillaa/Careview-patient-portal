@@ -27,3 +27,16 @@ export function ageFromBirthDate(s: string | null | undefined): number | null {
   if (m < 0 || (m === 0 && now.getDate() < b.getDate())) age--;
   return age;
 }
+
+export function formatTime(s: string | null | undefined): string {
+  if (!s) return "—";
+  const d = new Date(s);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+}
+
+const nameTokens = (s: string) =>
+  s.toLowerCase().replace(/,/g, " ").split(/\s+/).filter(Boolean).sort().join(" ");
+
+/** "Lopez, Camila Maria" and "Camila Maria Lopez" count as the same person */
+export const sameName = (a: string, b: string) => nameTokens(a) === nameTokens(b);

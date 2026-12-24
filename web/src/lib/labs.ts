@@ -44,3 +44,23 @@ export function trendPoints(g: LabGroup) {
     .map((r) => ({ t: time(r.date), label: formatDate(r.date), value: r.value as number }))
     .sort((a, b) => a.t - b.t);
 }
+
+export const CATEGORIES = ["All", "Heart", "Kidney", "Blood sugar", "Liver"] as const;
+export type Category = (typeof CATEGORIES)[number];
+
+const RULES: [Exclude<Category, "All">, RegExp][] = [
+  ["Blood sugar", /a1c|glucose/i],
+  ["Heart", /cholesterol|ldl|hdl|triglycerid|troponin|bnp|lipid/i],
+  ["Kidney", /creatinine|\bbun\b|urea|egfr|gfr|microalbumin/i],
+  ["Liver", /\balt\b|\bast\b|bilirubin|alkaline|albumin|liver|hepatic/i],
+];
+
+export function categoryOf(name: string): Exclude<Category, "All"> | null {
+  for (const [cat, re] of RULES) if (re.test(name)) return cat;
+  return null;
+}
+
+export function showValue(value: number | string | null, unit: string | null) {
+  if (value === null) return "—";
+  return `${value}${unit ? " " + unit : ""}`;
+}

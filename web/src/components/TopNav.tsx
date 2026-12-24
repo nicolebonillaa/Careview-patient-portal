@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { NavLink, useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMe } from "../hooks/useMe";
@@ -22,6 +23,24 @@ export default function TopNav() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const name = data?.name ?? "";
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function onClick(e: MouseEvent) {
+      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("mousedown", onClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onClick);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
 
   async function logout() {
     await fetch("/auth/logout", { method: "POST", credentials: "same-origin" });
@@ -46,10 +65,27 @@ export default function TopNav() {
           ))}
         </nav>
         <div className="topnav__spacer" />
-        <div className="topnav__profile">
-          <span className="avatar" aria-hidden="true">{initials(name)}</span>
-          <span>{name}</span>
-          <button type="button" className="topnav__logout" onClick={logout}>Log out</button>
+        <div className="menu" ref={wrapRef}>
+          <button
+            type="button"
+            className="menu__btn"
+            aria-haspopup="menu"
+            aria-expanded={open}
+            onClick={() => setOpen((o) => !o)}
+          >
+            <span className="avatar" aria-hidden="true">{initials(name)}</span>
+            <span>{name}</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+          {open && (
+            <div className="menu__panel" role="menu">
+              <button type="button" role="menuitem" className="menu__item" onClick={logout}>
+                Log out
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </header>

@@ -12,3 +12,6 @@ export const useAppointments = () =>
 
 export const useLabs = () =>
   useQuery({ queryKey: ["labs"], queryFn: () => api.labs() });
+
+export const useAllergies = () =>
+  useQuery({ queryKey: ["allergies"], queryFn: () => api.allergies() });
