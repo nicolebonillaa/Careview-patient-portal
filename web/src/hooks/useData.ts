@@ -9,3 +9,6 @@ export const useConditions = () =>
 
 export const useAppointments = () =>
   useQuery({ queryKey: ["appointments"], queryFn: () => api.appointments() });
+
+export const useLabs = () =>
+  useQuery({ queryKey: ["labs"], queryFn: () => api.labs() });

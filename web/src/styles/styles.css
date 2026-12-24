@@ -305,3 +305,48 @@ a {
     background: var(--mint);
     color: var(--green);
 }
+
+.labs-list {
+    display: grid;
+    gap: 24px;
+}
+
+.lab {
+    display: grid;
+    gap: 16px;
+}
+
+.lab__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.lab__name {
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.lab__latest {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.flag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.flag--abnormal {
+    color: #b3402f;
+}
+
+.flag--normal {
+    color: var(--green);
+}
