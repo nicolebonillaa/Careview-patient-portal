@@ -1,4 +1,4 @@
-export type Me = { name: string };
+export type Me = { name: string; birthDate: string | null };
 
 export type Medication = {
   id: string;

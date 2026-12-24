@@ -171,12 +171,13 @@ export async function authRoutes(app: FastifyInstance) {
         }
 
         const patient = (await res.json()) as {
+            birthDate?: string;
             name?: { text?: string; family?: string; given?: string[] }[];
         };
         const n = patient.name?.[0];
         const name =
             n?.text ?? `${n?.given?.join(" ") ?? ""} ${n?.family ?? ""}`.trim();
-        return { name };
+        return { name, birthDate: patient.birthDate ?? null };
     });
     app.post("/auth/logout", async (request, reply) => {
             const id = request.session.dbSessionId;
