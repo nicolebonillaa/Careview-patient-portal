@@ -64,3 +64,10 @@ export type AuditPage = {
   pageSize: number;
   items: AuditRow[];
 };
+
+export type PatientSummary = {
+  id: string;
+  name: string;
+  birthDate: string | null;
+  gender: string | null;
+};

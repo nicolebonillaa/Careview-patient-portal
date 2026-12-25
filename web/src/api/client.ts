@@ -6,6 +6,7 @@ import type {
   Condition,
   Appointment,
   AuditPage,
+  PatientSummary,
 } from "./types";
 
 export class ApiError extends Error {
@@ -49,4 +50,14 @@ export const api = {
       (r) => r.appointments,
     ),
   audit: (page: number) => get<AuditPage>(`/api/audit?page=${page}`),
+  patients: (name: string) =>
+    get<{ patients: PatientSummary[] }>(
+      `/api/clinician/patients?name=${encodeURIComponent(name)}`,
+    ).then((r) => r.patients),
+  patient: (id: string) =>
+    get<PatientSummary>(`/api/clinician/patients/${encodeURIComponent(id)}`),
+  patientRecords: <T>(id: string, resource: string) =>
+    get<Record<string, T[]>>(
+      `/api/clinician/patients/${encodeURIComponent(id)}/${resource}`,
+    ).then((r) => r[resource] ?? []),
 };

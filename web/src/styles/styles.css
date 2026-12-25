@@ -937,3 +937,18 @@ button.btn {
     display: flex;
     gap: 8px;
 }
+
+.search {
+    display: flex;
+    gap: 12px;
+    margin: 16px 0;
+}
+
+.search input {
+    flex: 1;
+    min-width: 0;
+    font: inherit;
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+}

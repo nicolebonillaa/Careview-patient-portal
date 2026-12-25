@@ -20,7 +20,7 @@ add({
   birthDate: "1985-04-12",
 });
 
-// ---------- Labs: 8 quarterly results per test, about two years ----------
+// Labs: 8 quarterly results per test, about two years
 type LabDef = { name: string; unit: string; low: number; high: number; values: number[] };
 const labs: LabDef[] = [
   { name: "Hemoglobin A1C", unit: "%", low: 4, high: 5.6, values: [5.4, 5.6, 5.9, 6.1, 6.3, 6.0, 5.8, 5.7] },
@@ -64,7 +64,7 @@ labs.forEach((lab, li) => {
   });
 });
 
-// ---------- Medications ----------
+// Medications
 const meds: [string, string, string][] = [
   ["Metformin 500 mg tablet", "Take 1 tablet by mouth twice daily with meals", "active"],
   ["Lisinopril 10 mg tablet", "Take 1 tablet by mouth once daily", "active"],
@@ -84,7 +84,7 @@ meds.forEach(([name, dose, status], i) =>
   }),
 );
 
-// ---------- Allergies ----------
+// Allergies
 const allergies: [string, string, string, string][] = [
   ["Penicillin", "Rash", "moderate", "high"],
   ["Shellfish", "Hives", "mild", "low"],
@@ -102,7 +102,7 @@ allergies.forEach(([substance, reaction, severity, criticality], i) =>
   }),
 );
 
-// ---------- Conditions ----------
+// Conditions
 ["Prediabetes", "Essential hypertension", "Hyperlipidemia"].forEach((name, i) =>
   add({
     resourceType: "Condition",
@@ -124,7 +124,7 @@ allergies.forEach(([substance, reaction, severity, criticality], i) =>
   }),
 );
 
-// ---------- Appointments: two upcoming, two past ----------
+// Appointments: two upcoming, two past
 const appts: [string, string, number, string][] = [
   ["Primary care follow-up", "Dr. Priya Shah", 9, "booked"],
   ["Diabetes education visit", "Maria Lopez, RD", 24, "booked"],
@@ -149,7 +149,54 @@ appts.forEach(([desc, who, offset, status], i) => {
   });
 });
 
-// ---------- Send everything in one transaction ----------
+// Two more patients so clinician search has something to find
+const extra: [string, string, string, string, string, number][] = [
+  ["demo-patient-2", "Sam", "Rivera", "male", "1972-09-30", 7.4],
+  ["demo-patient-3", "Jordan", "Lee", "female", "1993-01-18", 5.2],
+];
+extra.forEach(([id, given, family, gender, birthDate, a1c]) => {
+  const ref = { reference: `Patient/${id}` };
+  add({
+    resourceType: "Patient",
+    id,
+    name: [{ text: `${given} ${family}`, family, given: [given] }],
+    gender,
+    birthDate,
+  });
+  add({
+    resourceType: "Observation",
+    id: `${id}-a1c`,
+    status: "final",
+    category: [
+      {
+        coding: [
+          {
+            system: "http://terminology.hl7.org/CodeSystem/observation-category",
+            code: "laboratory",
+          },
+        ],
+      },
+    ],
+    code: { text: "Hemoglobin A1C" },
+    subject: ref,
+    effectiveDateTime: daysFromNow(-30),
+    valueQuantity: { value: a1c, unit: "%" },
+    referenceRange: [{ low: { value: 4 }, high: { value: 5.6 } }],
+    interpretation: [{ coding: [{ code: a1c > 5.6 ? "H" : "N" }] }],
+  });
+  add({
+    resourceType: "MedicationRequest",
+    id: `${id}-med`,
+    status: "active",
+    intent: "order",
+    medicationCodeableConcept: { text: a1c > 5.6 ? "Metformin 1000 mg tablet" : "Vitamin D3 1000 IU" },
+    subject: ref,
+    authoredOn: daysFromNow(-90),
+    dosageInstruction: [{ text: "Take 1 tablet by mouth daily" }],
+  });
+});
+
+// Send everything in one transaction
 const bundle = {
   resourceType: "Bundle",
   type: "transaction",

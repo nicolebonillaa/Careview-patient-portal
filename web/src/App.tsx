@@ -9,6 +9,8 @@ import Labs from "./pages/Labs";
 import Allergies from "./pages/Allergies";
 import Appointments from "./pages/Appointments";
 import Audit from "./pages/Audit";
+import Patients from "./pages/Patients";
+import PatientDetail from "./pages/PatientDetail";
 
 export default function App() {
   return (
@@ -23,6 +25,8 @@ export default function App() {
           <Route path="allergies" element={<Allergies />} />
           <Route path="appointments" element={<Appointments />} />
           <Route path="audit" element={<Audit />} />
+          <Route path="patients" element={<Patients />} />
+          <Route path="patients/:id" element={<PatientDetail />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

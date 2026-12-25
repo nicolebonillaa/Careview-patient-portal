@@ -20,8 +20,9 @@ export async function fhirSearch<T extends Resource>(
   resourceType: string,
   params: Record<string, string>,
   maxPages = 5,
+  base: string = FHIR_BASE,
 ): Promise<T[]> {
-  const first = new URL(`${FHIR_BASE}/${resourceType}`);
+  const first = new URL(`${base}/${resourceType}`);
   first.search = new URLSearchParams(params).toString();
 
   const results: T[] = [];

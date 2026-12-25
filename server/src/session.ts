@@ -1,6 +1,8 @@
 import type { FastifyRequest } from "fastify";
 import { prisma } from "./db.js";
 import { decrypt } from "./crypto.js";
+import { config } from "./config.js";
+import { audit } from "./audit.js";
 
 export type RoleName = "patient" | "clinician" | "admin";
 
@@ -11,11 +13,21 @@ export type AuthContext = {
   accessToken: string;
 };
 
+const IDLE_MS = config.IDLE_TIMEOUT_MINUTES * 60 * 1000;
+
 export async function getAuthContext(
   request: FastifyRequest,
 ): Promise<AuthContext | null> {
-  const { dbSessionId, userId } = request.session;
+  const { dbSessionId, userId, lastActivity } = request.session;
   if (!dbSessionId || !userId) return null;
+
+  // Idle timeout: no activity for too long ends the session on the server
+  if (!lastActivity || Date.now() - lastActivity > IDLE_MS) {
+    await prisma.session.deleteMany({ where: { id: dbSessionId } });
+    await audit(request, { userId, action: "auth.session_timeout", status: "success" });
+    await request.session.destroy();
+    return null;
+  }
 
   const row = await prisma.session.findUnique({
     where: { id: dbSessionId },
@@ -24,6 +36,8 @@ export async function getAuthContext(
   if (!row || row.userId !== userId || row.expiresAt < new Date()) {
     return null;
   }
+
+  request.session.lastActivity = Date.now();
 
   const { accessToken } = JSON.parse(decrypt(row.encryptedTokens)) as {
     accessToken: string;

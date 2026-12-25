@@ -6,6 +6,7 @@ import session from "@fastify/session";
 import { config } from "./config.js";
 import { authRoutes } from "./auth.js";
 import { apiRoutes } from "./api.js";
+import { audit } from "./audit.js";
 
 const app = Fastify({
   logger: true,
@@ -26,21 +27,49 @@ app.addHook("onResponse", async (request, reply) => {
   );
 });
 
-await app.register(helmet);
+// This server only returns JSON, so the policy blocks everything else
+await app.register(helmet, {
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'none'"],
+      baseUri: ["'none'"],
+      formAction: ["'self'"],
+      frameAncestors: ["'none'"],
+    },
+  },
+});
 await app.register(rateLimit, { max: 100, timeWindow: "1 minute" });
 await app.register(cookie);
 await app.register(session, {
   secret: config.SESSION_SECRET,
   saveUninitialized: false,
+  rolling: true, // the cookie's expiry slides forward on every response
   cookie: {
     httpOnly: true,
     sameSite: "lax",
-    secure: false, // set to true when deployed over HTTPS
-    maxAge: 15 * 60 * 1000,
+    secure: config.NODE_ENV === "production", // HTTPS only when deployed
+    maxAge: config.IDLE_TIMEOUT_MINUTES * 60 * 1000,
   },
 });
-
 app.decorateRequest("auth", null);
+
+// CSRF defense for anything that changes state: the request must come from our
+// own site and carry a custom header (a cross-site page can't send either)
+const allowedOrigin = new URL(config.WEB_URL).origin;
+app.addHook("onRequest", async (request, reply) => {
+  if (["GET", "HEAD", "OPTIONS"].includes(request.method)) return;
+
+  const okOrigin = request.headers.origin === allowedOrigin;
+  const okHeader = request.headers["x-requested-with"] === "careview";
+  if (!okOrigin || !okHeader) {
+    await audit(request, {
+      action: "csrf.blocked",
+      resourceType: request.url.split("?")[0] ?? null,
+      status: "denied",
+    });
+    return reply.code(403).send({ error: "Request blocked" });
+  }
+});
 
 // One consistent error shape, and no stack traces in responses
 app.setErrorHandler((err, request, reply) => {

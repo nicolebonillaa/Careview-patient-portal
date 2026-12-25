@@ -16,6 +16,8 @@ const schema = z.object({
   DEMO_MODE: z.string().default("false").transform((v) => v === "true"),
   DEMO_FHIR_BASE: z.string().default("http://localhost:8090/fhir"),
   DEMO_PATIENT_ID: z.string().default("demo-patient"),
+  NODE_ENV: z.string().default("development"),
+  IDLE_TIMEOUT_MINUTES: z.coerce.number().default(15),
 });
 
 export const config = schema.parse(process.env);

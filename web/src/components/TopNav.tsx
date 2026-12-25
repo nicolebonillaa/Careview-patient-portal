@@ -12,6 +12,7 @@ const patientLinks = [
 ];
 
 const adminLinks = [{ to: "/audit", label: "Audit log" }];
+const clinicianLinks = [{ to: "/patients", label: "Patients" }];
 
 function initials(name: string) {
   const parts = name.trim().split(/\s+/);
@@ -26,7 +27,7 @@ export default function TopNav() {
   const navigate = useNavigate();
   const name = data?.name ?? "";
   const links =
-    data?.role === "admin" ? adminLinks : data?.role === "clinician" ? [] : patientLinks;
+    data?.role === "admin" ? adminLinks : data?.role === "clinician" ? clinicianLinks : patientLinks;
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
 
@@ -47,7 +48,11 @@ export default function TopNav() {
   }, [open]);
 
   async function logout() {
-    await fetch("/auth/logout", { method: "POST", credentials: "same-origin" });
+    await fetch("/auth/logout", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "X-Requested-With": "careview" },
+    });
     qc.clear();
     navigate("/login", { replace: true });
   }

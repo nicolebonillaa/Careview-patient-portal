@@ -13,6 +13,7 @@ declare module "fastify" {
         dbSessionId?: string | undefined;
         patientId?: string | undefined;
         userId?: string | undefined;
+        lastActivity?: number | undefined;
     }
 }
 
@@ -25,6 +26,9 @@ async function startSession(
     tokens: { accessToken: string; refreshToken?: string | undefined },
     ttlSeconds: number,
 ) {
+    // New session ID on every login, so an old or planted ID can't be reused
+    await request.session.regenerate();
+
     const dbSession = await prisma.session.create({
         data: {
             userId,
@@ -35,6 +39,7 @@ async function startSession(
     request.session.userId = userId;
     request.session.dbSessionId = dbSession.id;
     request.session.patientId = patientId;
+    request.session.lastActivity = Date.now();
 }
 
 export async function authRoutes(app: FastifyInstance) {
