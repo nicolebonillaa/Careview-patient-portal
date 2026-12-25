@@ -4,8 +4,10 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "seed": "tsx src/seed.ts","seed:demo": "tsx src/seedDemoFhir.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "seed": "tsx src/seed.ts",
+    "seed:demo": "tsx src/seedDemoFhir.ts",
     "dev": "tsx watch src/index.ts"
   },
   "keywords": [],
@@ -29,9 +31,11 @@
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
     "eslint": "^10.17.0",
+    "msw": "^3.0.13",
     "prettier": "^3.10.3",
     "prisma": "^7.10.1",
     "tsx": "^4.23.16",
-    "typescript": "^7.1.2"
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
   }
 }
