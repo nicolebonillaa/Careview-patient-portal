@@ -803,3 +803,118 @@ button.btn {
 .chart {
     margin: 8px 0 16px;
 }
+
+/* Small screens */
+.table-wrap {
+    overflow-x: auto;
+}
+
+.card {
+    overflow-x: auto; /* wide tables scroll inside the card instead of breaking the page */
+}
+
+.cal__day.is-out {
+    color: #6b7690; /* darker so it passes contrast */
+}
+
+@media (max-width: 800px) {
+    .topnav__inner {
+        flex-wrap: wrap;
+        height: auto;
+        gap: 4px 12px;
+        padding: 10px 16px 0;
+    }
+
+    .topnav__spacer {
+        display: none;
+    }
+
+    .topnav__brand {
+        flex: 1;
+    }
+
+    .menu__btn > span:nth-child(2) {
+        display: none; /* avatar + chevron only; the name is in the Summary header on desktop */
+    }
+
+    .topnav nav {
+        order: 3;
+        width: 100%;
+        height: 44px;
+        gap: 20px;
+        overflow-x: auto;
+        white-space: nowrap;
+    }
+
+    .page {
+        padding: 20px 16px 40px;
+    }
+
+    .page__title {
+        font-size: 26px;
+    }
+
+    .card {
+        padding: 16px;
+    }
+
+    .table {
+        min-width: 520px;
+    }
+
+    .tabs {
+        gap: 16px;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+    }
+
+    .tab {
+        white-space: nowrap;
+    }
+
+    .labvalue__num {
+        font-size: 40px;
+    }
+
+    .page__head {
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+}
+
+@media (max-width: 420px) {
+    .cal__day {
+        width: 34px;
+        height: 34px;
+    }
+}
+
+.badge--blue {
+    background: #e6f1fa;
+    color: #1f5a85;
+}
+
+.badge--green {
+    background: #e3f3e0;
+    color: #256a4a;
+}
+
+.badge--amber {
+    background: #fff4d6;
+    color: #7a5400;
+}
+
+.badge--orange {
+    background: #ffe8d6;
+    color: #8a3f0a;
+}
+
+.badge--red {
+    background: #fbe9e6;
+    color: #a23627;
+}
+
+.badge--grey {
+    background: #eef3f8;
+    color: var(--muted);
+}

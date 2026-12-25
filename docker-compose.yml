@@ -11,5 +11,11 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
 
+  hapi:
+    image: hapiproject/hapi:latest
+    restart: unless-stopped
+    ports:
+      - "8090:8080"
+
 volumes:
   pgdata:

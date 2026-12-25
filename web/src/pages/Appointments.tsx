@@ -3,6 +3,7 @@ import { useAppointments } from "../hooks/useData";
 import { useMe } from "../hooks/useMe";
 import { formatDate, formatTime, sameName } from "../lib/format";
 import QueryState from "../components/QueryState";
+import StatusBadge from "../components/StatusBadge";
 
 const SKIPPED = new Set(["cancelled", "noshow", "entered-in-error"]);
 const startMs = (a: Appointment) => (a.start ? new Date(a.start).getTime() : 0);
@@ -27,7 +28,7 @@ function ApptTable({ rows, empty, me }: { rows: Appointment[]; empty: string; me
             <td>{formatTime(a.start)}</td>
             <td><strong>{a.description ?? "Appointment"}</strong></td>
             <td>{a.with.filter((w) => !sameName(w, me)).join(", ") || "—"}</td>
-            <td><span className="badge">{a.status}</span></td>
+            <td><StatusBadge value={a.status} /></td>
           </tr>
         ))}
       </tbody>

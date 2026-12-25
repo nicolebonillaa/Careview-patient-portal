@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { config } from "./config.js";
+import { config, FHIR_BASE } from "./config.js";
 import { getSmartConfig, makePkce, makeState } from "./epic.js";
 import { prisma } from "./db.js";
 import { encrypt, decrypt } from "./crypto.js";
@@ -158,7 +158,7 @@ export async function authRoutes(app: FastifyInstance) {
             accessToken: string;
         };
 
-        const res = await fetch(`${config.EPIC_FHIR_BASE}/Patient/${patientId}`, {
+        const res = await fetch(`${FHIR_BASE}/Patient/${patientId}`, {
             headers: {
                 Authorization: `Bearer ${accessToken}`,
                 Accept: "application/fhir+json",
@@ -179,10 +179,37 @@ export async function authRoutes(app: FastifyInstance) {
             n?.text ?? `${n?.given?.join(" ") ?? ""} ${n?.family ?? ""}`.trim();
         return { name, birthDate: patient.birthDate ?? null };
     });
+
+    // Demo mode only: skip Epic and log in as the synthetic demo patient
+    if (config.DEMO_MODE) {
+        app.get("/auth/demo-login", async (request, reply) => {
+            const user = await prisma.user.upsert({
+                where: { fhirPatientId: config.DEMO_PATIENT_ID },
+                update: { lastLoginAt: new Date() },
+                create: {
+                    fhirPatientId: config.DEMO_PATIENT_ID,
+                    role: "patient",
+                    lastLoginAt: new Date(),
+                },
+            });
+            const dbSession = await prisma.session.create({
+                data: {
+                    userId: user.id,
+                    encryptedTokens: encrypt(JSON.stringify({ accessToken: "demo" })),
+                    expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+                },
+            });
+            request.session.userId = user.id;
+            request.session.dbSessionId = dbSession.id;
+            request.session.patientId = config.DEMO_PATIENT_ID;
+            return reply.redirect(`${config.WEB_URL}/summary`);
+        });
+    }
+
     app.post("/auth/logout", async (request, reply) => {
-            const id = request.session.dbSessionId;
-            if (id) await prisma.session.deleteMany({ where: { id } });
-            await request.session.destroy();
-            return reply.send({ ok: true });
+        const id = request.session.dbSessionId;
+        if (id) await prisma.session.deleteMany({ where: { id } });
+        await request.session.destroy();
+        return reply.send({ ok: true });
     });
 }

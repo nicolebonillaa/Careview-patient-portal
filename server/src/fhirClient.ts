@@ -1,4 +1,4 @@
-import { config } from "./config.js";
+import { FHIR_BASE } from "./config.js";
 
 type Resource = { resourceType: string };
 
@@ -21,7 +21,7 @@ export async function fhirSearch<T extends Resource>(
   params: Record<string, string>,
   maxPages = 5,
 ): Promise<T[]> {
-  const first = new URL(`${config.EPIC_FHIR_BASE}/${resourceType}`);
+  const first = new URL(`${FHIR_BASE}/${resourceType}`);
   first.search = new URLSearchParams(params).toString();
 
   const results: T[] = [];

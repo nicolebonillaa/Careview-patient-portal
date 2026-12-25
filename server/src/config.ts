@@ -13,6 +13,14 @@ const schema = z.object({
   DATABASE_URL: z.string().min(1),
   TOKEN_ENCRYPTION_KEY: z.string().regex(/^[0-9a-f]{64}$/i),
   WEB_URL: z.string().default("http://localhost:5173"),
+  DEMO_MODE: z.string().default("false").transform((v) => v === "true"),
+  DEMO_FHIR_BASE: z.string().default("http://localhost:8090/fhir"),
+  DEMO_PATIENT_ID: z.string().default("demo-patient"),
 });
 
 export const config = schema.parse(process.env);
+
+// Where the app reads patient data from: the demo server or Epic
+export const FHIR_BASE = config.DEMO_MODE
+  ? config.DEMO_FHIR_BASE
+  : config.EPIC_FHIR_BASE;

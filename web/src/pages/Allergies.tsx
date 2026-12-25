@@ -1,5 +1,6 @@
 import { useAllergies } from "../hooks/useData";
 import QueryState from "../components/QueryState";
+import StatusBadge from "../components/StatusBadge";
 
 const PLACEHOLDER = /^(not on file|no known allergies?)$/i;
 
@@ -29,9 +30,7 @@ export default function Allergies() {
                   <td>{a.reactions.length > 0 ? a.reactions.join(", ") : "—"}</td>
                   <td>
                     {a.severity ? (
-                      <span className={"badge" + (/severe|high/i.test(a.severity) ? " badge--severe" : "")}>
-                        {a.severity}
-                      </span>
+                      <StatusBadge value={a.severity} />
                     ) : (
                       "—"
                     )}
