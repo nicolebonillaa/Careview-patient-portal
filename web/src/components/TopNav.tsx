@@ -3,13 +3,15 @@ import { NavLink, useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMe } from "../hooks/useMe";
 
-const links = [
+const patientLinks = [
   { to: "/summary", label: "Summary" },
   { to: "/medications", label: "Medications" },
   { to: "/labs", label: "Labs" },
   { to: "/allergies", label: "Allergies" },
   { to: "/appointments", label: "Appointments" },
 ];
+
+const adminLinks = [{ to: "/audit", label: "Audit log" }];
 
 function initials(name: string) {
   const parts = name.trim().split(/\s+/);
@@ -23,6 +25,8 @@ export default function TopNav() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const name = data?.name ?? "";
+  const links =
+    data?.role === "admin" ? adminLinks : data?.role === "clinician" ? [] : patientLinks;
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
 

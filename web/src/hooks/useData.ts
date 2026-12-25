@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
 
 export const useMedications = () =>
@@ -15,3 +15,10 @@ export const useLabs = () =>
 
 export const useAllergies = () =>
   useQuery({ queryKey: ["allergies"], queryFn: () => api.allergies() });
+
+export const useAudit = (page: number) =>
+  useQuery({
+    queryKey: ["audit", page],
+    queryFn: () => api.audit(page),
+    placeholderData: keepPreviousData,
+  });

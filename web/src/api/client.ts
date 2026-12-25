@@ -5,6 +5,7 @@ import type {
   Allergy,
   Condition,
   Appointment,
+  AuditPage,
 } from "./types";
 
 export class ApiError extends Error {
@@ -47,4 +48,5 @@ export const api = {
     get<{ appointments: Appointment[] }>("/api/appointments").then(
       (r) => r.appointments,
     ),
+  audit: (page: number) => get<AuditPage>(`/api/audit?page=${page}`),
 };

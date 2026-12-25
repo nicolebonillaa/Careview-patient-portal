@@ -40,6 +40,8 @@ await app.register(session, {
   },
 });
 
+app.decorateRequest("auth", null);
+
 // One consistent error shape, and no stack traces in responses
 app.setErrorHandler((err, request, reply) => {
   const error = err as FastifyError;

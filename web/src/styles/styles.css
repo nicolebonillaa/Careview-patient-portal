@@ -918,3 +918,22 @@ button.btn {
     background: #eef3f8;
     color: var(--muted);
 }
+
+.mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 13px;
+}
+
+.pager {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 16px;
+}
+
+.pager__btns {
+    display: flex;
+    gap: 8px;
+}

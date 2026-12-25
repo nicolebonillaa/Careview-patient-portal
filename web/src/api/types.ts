@@ -1,4 +1,8 @@
-export type Me = { name: string; birthDate: string | null };
+export type Me = {
+  name: string;
+  birthDate: string | null;
+  role: "patient" | "clinician" | "admin";
+};
 
 export type Medication = {
   id: string;
@@ -41,4 +45,22 @@ export type Appointment = {
   end: string | null;
   description: string | null;
   with: string[];
+};
+
+export type AuditRow = {
+  id: string;
+  createdAt: string;
+  action: string;
+  resourceType: string | null;
+  patientRef: string | null;
+  status: string;
+  ip: string | null;
+  user: { displayName: string | null; role: string } | null;
+};
+
+export type AuditPage = {
+  total: number;
+  page: number;
+  pageSize: number;
+  items: AuditRow[];
 };

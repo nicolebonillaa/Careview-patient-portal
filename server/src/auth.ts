@@ -1,8 +1,10 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { config, FHIR_BASE } from "./config.js";
 import { getSmartConfig, makePkce, makeState } from "./epic.js";
 import { prisma } from "./db.js";
-import { encrypt, decrypt } from "./crypto.js";
+import { encrypt } from "./crypto.js";
+import { audit } from "./audit.js";
+import { getAuthContext } from "./session.js";
 
 declare module "fastify" {
     interface Session {
@@ -15,6 +17,25 @@ declare module "fastify" {
 }
 
 const SCOPES = "launch/patient openid fhirUser";
+
+async function startSession(
+    request: FastifyRequest,
+    userId: string,
+    patientId: string | undefined,
+    tokens: { accessToken: string; refreshToken?: string | undefined },
+    ttlSeconds: number,
+) {
+    const dbSession = await prisma.session.create({
+        data: {
+            userId,
+            encryptedTokens: encrypt(JSON.stringify(tokens)),
+            expiresAt: new Date(Date.now() + ttlSeconds * 1000),
+        },
+    });
+    request.session.userId = userId;
+    request.session.dbSessionId = dbSession.id;
+    request.session.patientId = patientId;
+}
 
 export async function authRoutes(app: FastifyInstance) {
     // Step 1: send the user to Epic to log in
@@ -51,8 +72,11 @@ export async function authRoutes(app: FastifyInstance) {
         };
     }>("/auth/callback", async (request, reply) => {
         const { code, state, error, error_description } = request.query;
+        const failed = () =>
+            audit(request, { action: "auth.login_failed", status: "failure" });
 
         if (error) {
+            await failed();
             return reply.code(400).send({ error, description: error_description });
         }
 
@@ -62,6 +86,7 @@ export async function authRoutes(app: FastifyInstance) {
             state !== request.session.oauthState ||
             !request.session.codeVerifier
         ) {
+            await failed();
             return reply
                 .code(400)
                 .send({ error: "Invalid login response. Please try again." });
@@ -90,6 +115,7 @@ export async function authRoutes(app: FastifyInstance) {
 
         if (!tokenRes.ok) {
             request.log.error({ status: tokenRes.status }, "Token exchange failed");
+            await failed();
             return reply
                 .code(502)
                 .send({ error: "Could not complete login with Epic." });
@@ -103,6 +129,7 @@ export async function authRoutes(app: FastifyInstance) {
         };
 
         if (!tokens.patient) {
+            await failed();
             return reply
                 .code(502)
                 .send({ error: "Epic did not return a patient ID." });
@@ -119,48 +146,40 @@ export async function authRoutes(app: FastifyInstance) {
             },
         });
 
-        const dbSession = await prisma.session.create({
-            data: {
-                userId: user.id,
-                encryptedTokens: encrypt(
-                    JSON.stringify({
-                        accessToken: tokens.access_token,
-                        refreshToken: tokens.refresh_token,
-                    }),
-                ),
-                expiresAt: new Date(Date.now() + (tokens.expires_in ?? 3600) * 1000),
-            },
-        });
-
-        request.session.userId = user.id;
-        request.session.dbSessionId = dbSession.id;
-        request.session.patientId = tokens.patient;
+        await startSession(
+            request,
+            user.id,
+            tokens.patient,
+            { accessToken: tokens.access_token, refreshToken: tokens.refresh_token },
+            tokens.expires_in ?? 3600,
+        );
         request.session.oauthState = undefined;
         request.session.codeVerifier = undefined;
+
+        await audit(request, {
+            userId: user.id,
+            action: "auth.login",
+            patientRef: tokens.patient,
+            status: "success",
+        });
 
         return reply.redirect(`${config.WEB_URL}/summary`);
     });
 
-    // Step 3: prove it works by reading the patient's name
+    // Who is logged in, and as what role
     app.get("/auth/me", async (request, reply) => {
-        const { dbSessionId, patientId } = request.session;
-        if (!dbSessionId || !patientId) {
-            return reply.code(401).send({ error: "Not logged in" });
+        const auth = await getAuthContext(request);
+        if (!auth) return reply.code(401).send({ error: "Not logged in" });
+
+        // Clinicians and admins have no patient record of their own
+        if (auth.role !== "patient" || !auth.patientId) {
+            const user = await prisma.user.findUnique({ where: { id: auth.userId } });
+            return { name: user?.displayName ?? auth.role, birthDate: null, role: auth.role };
         }
 
-        const row = await prisma.session.findUnique({
-            where: { id: dbSessionId },
-        });
-        if (!row || row.expiresAt < new Date()) {
-            return reply.code(401).send({ error: "Session expired" });
-        }
-        const { accessToken } = JSON.parse(decrypt(row.encryptedTokens)) as {
-            accessToken: string;
-        };
-
-        const res = await fetch(`${FHIR_BASE}/Patient/${patientId}`, {
+        const res = await fetch(`${FHIR_BASE}/Patient/${auth.patientId}`, {
             headers: {
-                Authorization: `Bearer ${accessToken}`,
+                Authorization: `Bearer ${auth.accessToken}`,
                 Accept: "application/fhir+json",
             },
         });
@@ -177,10 +196,11 @@ export async function authRoutes(app: FastifyInstance) {
         const n = patient.name?.[0];
         const name =
             n?.text ?? `${n?.given?.join(" ") ?? ""} ${n?.family ?? ""}`.trim();
-        return { name, birthDate: patient.birthDate ?? null };
+        return { name, birthDate: patient.birthDate ?? null, role: auth.role };
     });
 
-    // Demo mode only: skip Epic and log in as the synthetic demo patient
+    // Demo mode only: skip Epic and log in as the synthetic demo patient,
+    // an admin, or a clinician
     if (config.DEMO_MODE) {
         app.get("/auth/demo-login", async (request, reply) => {
             const user = await prisma.user.upsert({
@@ -192,23 +212,37 @@ export async function authRoutes(app: FastifyInstance) {
                     lastLoginAt: new Date(),
                 },
             });
-            const dbSession = await prisma.session.create({
-                data: {
-                    userId: user.id,
-                    encryptedTokens: encrypt(JSON.stringify({ accessToken: "demo" })),
-                    expiresAt: new Date(Date.now() + 60 * 60 * 1000),
-                },
+            await startSession(request, user.id, config.DEMO_PATIENT_ID, { accessToken: "demo" }, 3600);
+            await audit(request, {
+                userId: user.id,
+                action: "auth.login",
+                patientRef: config.DEMO_PATIENT_ID,
+                status: "success",
             });
-            request.session.userId = user.id;
-            request.session.dbSessionId = dbSession.id;
-            request.session.patientId = config.DEMO_PATIENT_ID;
             return reply.redirect(`${config.WEB_URL}/summary`);
+        });
+
+        app.get<{ Params: { role: string } }>("/auth/dev-login/:role", async (request, reply) => {
+            const role = request.params.role;
+            if (role !== "admin" && role !== "clinician") {
+                return reply.code(404).send({ error: "Not found" });
+            }
+            const user = await prisma.user.findFirst({ where: { role } });
+            if (!user) {
+                return reply.code(404).send({ error: "No demo user. Run npm run seed first." });
+            }
+            await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
+            await startSession(request, user.id, undefined, { accessToken: "demo" }, 3600);
+            await audit(request, { userId: user.id, action: "auth.login", status: "success" });
+            return reply.redirect(`${config.WEB_URL}/${role === "admin" ? "audit" : ""}`);
         });
     }
 
     app.post("/auth/logout", async (request, reply) => {
         const id = request.session.dbSessionId;
+        const userId = request.session.userId;
         if (id) await prisma.session.deleteMany({ where: { id } });
+        if (userId) await audit(request, { userId, action: "auth.logout", status: "success" });
         await request.session.destroy();
         return reply.send({ ok: true });
     });
