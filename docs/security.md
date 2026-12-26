@@ -30,8 +30,10 @@ describe what it does and what a real deployment would need.
 
 - The session cookie is `HttpOnly`, `SameSite=Lax`, and `Secure` in production.
 - A new session ID is issued at every login.
-- Sessions end after 15 minutes of inactivity, enforced on the server, and also
-  when the token expires. Logout deletes the session row.
+- Sessions end after 15 minutes of inactivity (enforced on the server) or after 8
+  hours, whichever comes first. Logout deletes the session row. When Epic rejects an
+  expired access token, the server refreshes it once and retries once; if the
+  refresh fails, the session is ended.
 
 ## Access control
 

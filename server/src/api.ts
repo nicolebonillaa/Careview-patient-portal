@@ -16,6 +16,8 @@ import {
 } from "./mappers.js";
 import { requireRole } from "./authz.js";
 import { audit, listAudit } from "./audit.js";
+import { prisma } from "./db.js";
+import { RefreshError, withTokenRefresh } from "./refresh.js";
 
 // One table of everything we can read about a patient. Patients and clinicians
 // both use it, so the FHIR queries live in exactly one place.
@@ -97,7 +99,7 @@ export async function apiRoutes(app: FastifyInstance) {
       const patientId = auth.patientId;
 
       try {
-        const items = await reader.read(auth.accessToken, patientId);
+        const items = await withTokenRefresh(auth, (token) => reader.read(token, patientId));
         await audit(request, {
           userId: auth.userId,
           action: "patient.read",
@@ -107,6 +109,13 @@ export async function apiRoutes(app: FastifyInstance) {
         });
         return { [key]: items };
       } catch (err) {
+        if (err instanceof RefreshError) {
+          // The refresh token no longer works: end the session
+          await audit(request, { userId: auth.userId, action: "auth.refresh_failed", status: "failure" });
+          await prisma.session.deleteMany({ where: { id: auth.sessionId } });
+          await request.session.destroy();
+          return reply.code(401).send({ error: "Session expired" });
+        }
         if (err instanceof FhirError) {
           await audit(request, {
             userId: auth.userId,

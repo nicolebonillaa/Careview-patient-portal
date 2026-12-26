@@ -8,9 +8,11 @@ export type RoleName = "patient" | "clinician" | "admin";
 
 export type AuthContext = {
   userId: string;
+  sessionId: string;
   role: RoleName;
   patientId: string | null;
   accessToken: string;
+  refreshToken: string | null;
 };
 
 const IDLE_MS = config.IDLE_TIMEOUT_MINUTES * 60 * 1000;
@@ -39,15 +41,18 @@ export async function getAuthContext(
 
   request.session.lastActivity = Date.now();
 
-  const { accessToken } = JSON.parse(decrypt(row.encryptedTokens)) as {
+  const stored = JSON.parse(decrypt(row.encryptedTokens)) as {
     accessToken: string;
+    refreshToken?: string;
   };
 
   // Role and patient ID come from the database, never from the request
   return {
     userId,
+    sessionId: row.id,
     role: row.user.role,
     patientId: row.user.fhirPatientId,
-    accessToken,
+    accessToken: stored.accessToken,
+    refreshToken: stored.refreshToken ?? null,
   };
 }

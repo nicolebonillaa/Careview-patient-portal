@@ -18,6 +18,7 @@ declare module "fastify" {
 }
 
 const SCOPES = "launch/patient openid fhirUser";
+const MAX_SESSION_SECONDS = 8 * 60 * 60; // absolute limit; the idle timeout is shorter
 
 async function startSession(
     request: FastifyRequest,
@@ -156,7 +157,7 @@ export async function authRoutes(app: FastifyInstance) {
             user.id,
             tokens.patient,
             { accessToken: tokens.access_token, refreshToken: tokens.refresh_token },
-            tokens.expires_in ?? 3600,
+            tokens.expires_in ?? MAX_SESSION_SECONDS,
         );
         request.session.oauthState = undefined;
         request.session.codeVerifier = undefined;
