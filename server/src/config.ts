@@ -18,6 +18,8 @@ const schema = z.object({
   DEMO_PATIENT_ID: z.string().default("demo-patient"),
   NODE_ENV: z.string().default("development"),
   IDLE_TIMEOUT_MINUTES: z.coerce.number().default(15),
+  // When true, this server also serves the built React app (used when deployed)
+  SERVE_WEB: z.string().default("false").transform((v) => v === "true"),
 });
 
 export const config = schema.parse(process.env);
